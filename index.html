@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VIGÍA — Asistente Clínico IA para Enfermería</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --warn: #ffcc00;
+    --danger: #ff3d5a;
+    --ok: #00e5a0;
+    --text: #e8f0fe;
+    --muted: #5a7a9a;
+    --font-mono: 'Space Mono', monospace;
+    --font-display: 'Syne', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,14,26,0.95);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--ok));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .logo-text { font-size: 22px; font-weight: 800; letter-spacing: 4px; color: var(--accent); }
+  .logo-sub { font-size: 10px; color: var(--muted); font-family: var(--font-mono); letter-spacing: 2px; }
+  .header-status { display: flex; align-items: center; gap: 20px; }
+  .pulse-dot {
+    width: 8px; height: 8px;
+    background: var(--ok); border-radius: 50%;
+    animation: pulse 2s infinite; box-shadow: 0 0 8px var(--ok);
+  }
+  @keyframes pulse {
+    0%,100%{opacity:1;transform:scale(1)}
+    50%{opacity:.5;transform:scale(.8)}
+  }
+  .status-text { font-family: var(--font-mono); font-size: 11px; color: var(--ok); letter-spacing: 1px; }
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr 340px;
+    gap: 0;
+    min-height: calc(100vh - 64px);
+    position: relative; z-index: 1;
+  }
+  .panel-left {
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    overflow-y: auto; max-height: calc(100vh - 64px);
+  }
+  .panel-title {
+    font-size: 11px; letter-spacing: 3px; color: var(--muted);
+    font-family: var(--font-mono); text-transform: uppercase;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px;
+  }
+  .patient-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .patient-card::before {
+    content:''; position:absolute; left:0; top:0; bottom:0;
+    width:3px; border-radius:3px 0 0 3px; transition:all 0.2s;
+  }
+  .patient-card.critical::before { background: var(--danger); }
+  .patient-card.warning::before { background: var(--warn); }
+  .patient-card.stable::before { background: var(--ok); }
+  .patient-card.active { border-color: var(--accent); background: var(--surface2); box-shadow: 0 0 12px rgba(0,212,255,0.15); }
+  .patient-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+  .patient-name { font-weight:700; font-size:14px; color:var(--text); }
+  .patient-age { font-size:11px; color:var(--muted); font-family:var(--font-mono); }
+  .badge { padding:2px 8px; border-radius:4px; font-size:10px; font-family:var(--font-mono); font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+  .badge.critical { background:rgba(255,61,90,0.2); color:var(--danger); border:1px solid rgba(255,61,90,0.4); }
+  .badge.warning { background:rgba(255,204,0,0.15); color:var(--warn); border:1px solid rgba(255,204,0,0.3); }
+  .badge.stable { background:rgba(0,229,160,0.12); color:var(--ok); border:1px solid rgba(0,229,160,0.25); }
+  .patient-vitals { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px; }
+  .vital-mini { background:rgba(255,255,255,0.03); border-radius:6px; padding:5px 6px; text-align:center; }
+  .vital-mini-label { font-size:8px; color:var(--muted); font-family:var(--font-mono); letter-spacing:1px; }
+  .vital-mini-value { font-size:12px; font-family:var(--font-mono); font-weight:700; margin-top:1px; }
+  .vital-mini-value.bad { color:var(--danger); }
+  .vital-mini-value.warn { color:var(--warn); }
+  .vital-mini-value.good { color:var(--ok); }
+  .patient-alert {
+    display:flex; align-items:center; gap:6px; margin-top:8px;
+    padding:6px 8px; background:rgba(255,61,90,0.08);
+    border-radius:6px; border:1px solid rgba(255,61,90,0.2);
+    font-size:11px; color:var(--danger); font-family:var(--font-mono);
+  }
+  .panel-center { display:flex; flex-direction:column; max-height:calc(100vh - 64px); }
+  .patient-header {
+    padding:20px 28px; border-bottom:1px solid var(--border);
+    background:var(--surface); display:flex; align-items:center; gap:20px;
+  }
+  .patient-big-name { font-size:20px; font-weight:800; color:var(--text); }
+  .patient-big-meta { font-size:12px; color:var(--muted); font-family:var(--font-mono); margin-top:2px; }
+  .quick-actions { display:flex; gap:8px; margin-left:auto; flex-wrap:wrap; }
+  .btn-quick {
+    padding:6px 14px; background:transparent; border:1px solid var(--border);
+    border-radius:6px; color:var(--muted); font-family:var(--font-mono);
+    font-size:11px; cursor:pointer; transition:all 0.2s; letter-spacing:1px;
+  }
+  .btn-quick:hover { border-color:var(--accent); color:var(--accent); background:rgba(0,212,255,0.06); }
+  .btn-quick.danger:hover { border-color:var(--danger); color:var(--danger); background:rgba(255,61,90,0.06); }
+  .chat-area {
+    flex:1; overflow-y:auto; padding:20px 28px;
+    display:flex; flex-direction:column; gap:16px;
+  }
+  .message { max-width:85%; animation:fadeUp 0.3s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .message.user { align-self:flex-end; }
+  .message.ai { align-self:flex-start; }
+  .msg-label { font-size:10px; font-family:var(--font-mono); letter-spacing:2px; color:var(--muted); margin-bottom:6px; text-transform:uppercase; }
+  .msg-label.ai-label { color:var(--accent); }
+  .msg-bubble { padding:14px 18px; border-radius:12px; font-size:14px; line-height:1.6; }
+  .message.user .msg-bubble {
+    background:rgba(0,212,255,0.1); border:1px solid rgba(0,212,255,0.2);
+    color:var(--text); border-radius:12px 12px 2px 12px;
+  }
+  .message.ai .msg-bubble {
+    background:var(--surface); border:1px solid var(--border);
+    color:var(--text); border-radius:12px 12px 12px 2px;
+  }
+  .ai-section {
+    margin-top:10px; padding:10px 14px;
+    background:rgba(0,229,160,0.05); border-left:2px solid var(--ok);
+    border-radius:0 6px 6px 0; font-size:13px;
+  }
+  .ai-section.warn-section { background:rgba(255,204,0,0.05); border-color:var(--warn); }
+  .ai-section.danger-section { background:rgba(255,61,90,0.05); border-color:var(--danger); }
+  .ai-section-title {
+    font-weight:700; font-size:11px; letter-spacing:2px;
+    text-transform:uppercase; font-family:var(--font-mono);
+    margin-bottom:6px; color:var(--ok);
+  }
+  .warn-section .ai-section-title { color:var(--warn); }
+  .danger-section .ai-section-title { color:var(--danger); }
+  .chat-input-area { padding:16px 28px 20px; border-top:1px solid var(--border); background:var(--surface); }
+  .suggestions { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .suggestion-chip {
+    padding:5px 12px; background:rgba(0,212,255,0.06);
+    border:1px solid rgba(0,212,255,0.2); border-radius:20px;
+    font-size:12px; color:var(--accent); cursor:pointer;
+    font-family:var(--font-mono); transition:all 0.2s; white-space:nowrap;
+  }
+  .suggestion-chip:hover { background:rgba(0,212,255,0.15); border-color:var(--accent); }
+  .input-row { display:flex; gap:10px; align-items:flex-end; }
+  .chat-input {
+    flex:1; background:var(--surface2); border:1px solid var(--border);
+    border-radius:10px; padding:12px 16px; color:var(--text);
+    font-family:var(--font-display); font-size:14px; resize:none;
+    outline:none; min-height:48px; max-height:120px;
+    transition:border-color 0.2s; line-height:1.5;
+  }
+  .chat-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,212,255,0.08); }
+  .chat-input::placeholder { color:var(--muted); }
+  .send-btn {
+    width:48px; height:48px;
+    background:linear-gradient(135deg,var(--accent),var(--ok));
+    border:none; border-radius:10px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px; transition:all 0.2s; flex-shrink:0;
+  }
+  .send-btn:hover { transform:scale(1.05); filter:brightness(1.1); }
+  .send-btn:active { transform:scale(0.97); }
+  .panel-right {
+    border-left:1px solid var(--border); padding:20px 16px;
+    overflow-y:auto; max-height:calc(100vh - 64px);
+    display:flex; flex-direction:column; gap:16px;
+  }
+  .vitals-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .vital-box {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:10px; padding:14px 12px;
+    position:relative; overflow:hidden; transition:all 0.3s;
+  }
+  .vital-box.alert {
+    border-color:rgba(255,61,90,0.4); background:rgba(255,61,90,0.05);
+    animation:borderPulse 2s infinite;
+  }
+  @keyframes borderPulse {
+    0%,100%{box-shadow:0 0 0 0 rgba(255,61,90,0.3)}
+    50%{box-shadow:0 0 0 6px rgba(255,61,90,0)}
+  }
+  .vital-box.warn { border-color:rgba(255,204,0,0.3); background:rgba(255,204,0,0.03); }
+  .vital-label { font-size:10px; color:var(--muted); font-family:var(--font-mono); letter-spacing:2px; text-transform:uppercase; margin-bottom:6px; }
+  .vital-value { font-size:26px; font-family:var(--font-mono); font-weight:700; line-height:1; }
+  .vital-value.ok { color:var(--ok); }
+  .vital-value.bad { color:var(--danger); }
+  .vital-value.warn { color:var(--warn); }
+  .vital-unit { font-size:12px; color:var(--muted); font-family:var(--font-mono); margin-top:2px; }
+  .vital-trend { position:absolute; bottom:8px; right:8px; font-size:16px; }
+  .sparkline { margin-top:8px; height:30px; }
+  .sparkline svg { width:100%; height:100%; }
+  .score-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .score-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .score-title { font-size:11px; letter-spacing:2px; color:var(--muted); font-family:var(--font-mono); text-transform:uppercase; }
+  .score-value { font-size:32px; font-family:var(--font-mono); font-weight:700; }
+  .score-bar { height:8px; background:var(--surface2); border-radius:4px; overflow:hidden; margin-top:8px; }
+  .score-fill { height:100%; border-radius:4px; transition:width 0.8s ease; background:linear-gradient(90deg,var(--ok),var(--warn),var(--danger)); }
+  .score-levels { display:flex; justify-content:space-between; margin-top:4px; font-size:9px; color:var(--muted); font-family:var(--font-mono); }
+  .timeline { display:flex; flex-direction:column; gap:8px; }
+  .timeline-item {
+    display:flex; gap:10px; align-items:flex-start;
+    padding:8px 10px; background:var(--surface);
+    border-radius:8px; border:1px solid var(--border); font-size:12px;
+  }
+  .timeline-time { font-family:var(--font-mono); font-size:11px; color:var(--muted); min-width:42px; padding-top:1px; }
+  .timeline-icon { font-size:14px; }
+  .timeline-text { color:var(--text); line-height:1.4; flex:1; }
+  .typing {
+    display:flex; gap:4px; padding:12px 16px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px 12px 12px 2px; align-self:flex-start; width:fit-content;
+  }
+  .typing span {
+    width:7px; height:7px; background:var(--accent);
+    border-radius:50%; animation:bounce 1.2s infinite; opacity:0.5;
+  }
+  .typing span:nth-child(2){animation-delay:.2s}
+  .typing span:nth-child(3){animation-delay:.4s}
+  @keyframes bounce {
+    0%,80%,100%{transform:translateY(0);opacity:.5}
+    40%{transform:translateY(-6px);opacity:1}
+  }
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+  ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+  .disclaimer {
+    font-size:10px; color:var(--muted); font-family:var(--font-mono);
+    text-align:center; padding:8px 16px; border-top:1px solid var(--border); line-height:1.5;
+  }
+  .action-row { display:flex; flex-direction:column; gap:4px; margin-top:8px; }
+  .action-item {
+    display:flex; align-items:flex-start; gap:8px;
+    padding:6px 10px; background:rgba(0,212,255,0.04);
+    border-radius:6px; border:1px solid rgba(0,212,255,0.1); font-size:13px;
+  }
+  .action-num { color:var(--accent); font-family:var(--font-mono); font-weight:700; font-size:12px; min-width:18px; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">🫀</div>
+    <div>
+      <div class="logo-text">VIGÍA</div>
+      <div class="logo-sub">ASISTENTE CLÍNICO · IA</div>
+    </div>
+  </div>
+  <div class="header-status">
+    <div class="pulse-dot"></div>
+    <span class="status-text">SISTEMA ACTIVO · UCI-A · <span id="clock">03:47</span></span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT -->
+  <div class="panel-left">
+    <div class="panel-title">Pacientes activos · 4</div>
+
+    <div class="patient-card critical active" id="card-0">
+      <div class="patient-top">
+        <div>
+          <div class="patient-name">Fernández Gil, M.</div>
+          <div class="patient-age">71 años · Cama 3</div>
+        </div>
+        <span class="badge critical">Crítico</span>
+      </div>
+      <div class="patient-vitals">
+        <div class="vital-mini"><div class="vital-mini-label">SpO₂</div><div class="vital-mini-value bad">91%</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">FR</div><div class="vital-mini-value bad">24</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">FC</div><div class="vital-mini-value warn">104</div></div>
+      </div>
+      <div class="patient-alert">⚠ Desaturación progresiva · 40 min</div>
+    </div>
+
+    <div class="patient-card warning" id="card-1">
+      <div class="patient-top">
+        <div>
+          <div class="patient-name">López Martín, C.</div>
+          <div class="patient-age">58 años · Cama 6</div>
+        </div>
+        <span class="badge warning">Vigilar</span>
+      </div>
+      <div class="patient-vitals">
+        <div class="vital-mini"><div class="vital-mini-label">TA</div><div class="vital-mini-value warn">92/58</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">FC</div><div class="vital-mini-value warn">108</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">T°</div><div class="vital-mini-value warn">38.7</div></div>
+      </div>
+    </div>
+
+    <div class="patient-card stable" id="card-2">
+      <div class="patient-top">
+        <div>
+          <div class="patient-name">Gómez Rivas, S.</div>
+          <div class="patient-age">45 años · Cama 9</div>
+        </div>
+        <span class="badge stable">Estable</span>
+      </div>
+      <div class="patient-vitals">
+        <div class="vital-mini"><div class="vital-mini-label">FC</div><div class="vital-mini-value good">74</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">SpO₂</div><div class="vital-mini-value good">97%</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">T°</div><div class="vital-mini-value good">36.6</div></div>
+      </div>
+    </div>
+
+    <div class="patient-card stable" id="card-3">
+      <div class="patient-top">
+        <div>
+          <div class="patient-name">Torres Vega, R.</div>
+          <div class="patient-age">63 años · Cama 12</div>
+        </div>
+        <span class="badge stable">Estable</span>
+      </div>
+      <div class="patient-vitals">
+        <div class="vital-mini"><div class="vital-mini-label">FC</div><div class="vital-mini-value good">68</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">SpO₂</div><div class="vital-mini-value good">98%</div></div>
+        <div class="vital-mini"><div class="vital-mini-label">GCS</div><div class="vital-mini-value good">15</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Chat -->
+  <div class="panel-center">
+    <div class="patient-header">
+      <div>
+        <div class="patient-big-name">Fernández Gil, Manuel</div>
+        <div class="patient-big-meta">71 años · UCI-A Cama 3 · Neumonía bilateral + Sepsis · Ingreso: 18/02/2026</div>
+      </div>
+      <div class="quick-actions">
+        <button class="btn-quick" onclick="sendQuickQ('¿Qué intervenciones debo priorizar ahora mismo?')">🎯 Priorizar</button>
+        <button class="btn-quick" onclick="sendQuickQ('Explica la tendencia de los últimos signos vitales.')">📈 Tendencia</button>
+        <button class="btn-quick" onclick="sendQuickQ('¿Cuáles son los criterios de alarma para activar al médico?')">🔔 Alarmas</button>
+        <button class="btn-quick danger" onclick="sendQuickQ('Necesito el checklist para manejo de deterioro agudo.')">🚨 Deterioro</button>
+      </div>
+    </div>
+
+    <div class="chat-area" id="chat-area">
+      <!-- Mensaje inicial de VIGÍA precargado -->
+      <div class="message ai">
+        <div class="msg-label ai-label">VIGÍA IA</div>
+        <div class="msg-bubble">
+          Buenas noches, Laura. Monitorizando a <strong>Fernández Gil, Manuel</strong>, 71 años, Cama 3.
+          <div class="ai-section danger-section" style="margin-top:10px">
+            <div class="ai-section-title">⚠ Alerta activa — Deterioro respiratorio en curso</div>
+            SpO₂ ha descendido progresivamente: <strong>95% → 93% → 91%</strong> en los últimos 40 minutos. FR actual 24 rpm. Patrón compatible con <strong>deterioro respiratorio agudo</strong> sobre neumonía bilateral conocida.
+          </div>
+          <div class="ai-section warn-section" style="margin-top:8px">
+            <div class="ai-section-title">Contexto clínico relevante</div>
+            Paciente con neumonía bilateral + sepsis. <strong>NEWS2 actual: 6</strong> → umbral de vigilancia estrecha. Última gasometría (21:30h): PaO₂ 68 mmHg — ya en límite bajo. Antibioterapia iniciada hace 2 días: ceftriaxona + azitromicina.
+          </div>
+          <div style="margin-top:10px;font-size:13px;color:var(--muted)">¿Quieres que te guíe en la intervención inmediata o necesitas el checklist de deterioro?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <div class="suggestions" id="suggestions">
+        <div class="suggestion-chip" onclick="sendQuickQ(this.textContent)">SpO₂ bajando, ¿qué hago primero?</div>
+        <div class="suggestion-chip" onclick="sendQuickQ(this.textContent)">¿Cuándo aviso al médico de guardia?</div>
+        <div class="suggestion-chip" onclick="sendQuickQ(this.textContent)">Posibles causas de la desaturación</div>
+        <div class="suggestion-chip" onclick="sendQuickQ(this.textContent)">¿Tiene pautado salbutamol?</div>
+      </div>
+      <div class="input-row">
+        <textarea class="chat-input" id="chat-input"
+          placeholder="Pregunta sobre Manuel… (ej: ¿aumento el O₂?)"
+          rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" onclick="sendMessage()">↑</button>
+      </div>
+    </div>
+    <div class="disclaimer">⚕ VIGÍA apoya la decisión clínica. No reemplaza el criterio médico ni enfermero. Verifica siempre con el equipo médico.</div>
+  </div>
+
+  <!-- RIGHT: Vitals -->
+  <div class="panel-right">
+    <div class="panel-title">Signos vitales · Tiempo real</div>
+
+    <div class="vitals-grid">
+      <div class="vital-box alert">
+        <div class="vital-label">SpO₂</div>
+        <div class="vital-value bad">91%</div>
+        <div class="vital-unit">Pulsioximetría</div>
+        <div class="vital-trend">📉</div>
+        <div class="sparkline">
+          <svg viewBox="0 0 80 30" preserveAspectRatio="none">
+            <polyline points="0,5 10,6 20,8 30,10 40,13 50,16 60,20 70,24 80,26"
+              fill="none" stroke="#ff3d5a" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="vital-box alert">
+        <div class="vital-label">FR</div>
+        <div class="vital-value bad">24</div>
+        <div class="vital-unit">rpm</div>
+        <div class="vital-trend">📈</div>
+        <div class="sparkline">
+          <svg viewBox="0 0 80 30" preserveAspectRatio="none">
+            <polyline points="0,24 10,22 20,20 30,18 40,15 50,13 60,10 70,8 80,6"
+              fill="none" stroke="#ff3d5a" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="vital-box warn">
+        <div class="vital-label">FC</div>
+        <div class="vital-value warn">104</div>
+        <div class="vital-unit">lpm</div>
+        <div class="vital-trend">📈</div>
+        <div class="sparkline">
+          <svg viewBox="0 0 80 30" preserveAspectRatio="none">
+            <polyline points="0,20 10,18 20,17 30,15 40,13 50,11 60,9 70,8 80,7"
+              fill="none" stroke="#ffcc00" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="vital-box">
+        <div class="vital-label">TA sist.</div>
+        <div class="vital-value ok">118</div>
+        <div class="vital-unit">mmHg</div>
+        <div class="vital-trend">→</div>
+      </div>
+
+      <div class="vital-box warn">
+        <div class="vital-label">T° CORP.</div>
+        <div class="vital-value warn">38.2</div>
+        <div class="vital-unit">°C axilar</div>
+        <div class="vital-trend">→</div>
+      </div>
+
+      <div class="vital-box">
+        <div class="vital-label">GCS</div>
+        <div class="vital-value ok">14</div>
+        <div class="vital-unit">Escala Glasgow</div>
+        <div class="vital-trend">✓</div>
+      </div>
+    </div>
+
+    <div class="score-card">
+      <div class="score-header">
+        <span class="score-title">NEWS2 Score</span>
+        <span class="score-value" style="color:var(--warn)">6</span>
+      </div>
+      <div class="score-bar">
+        <div class="score-fill" style="width:43%"></div>
+      </div>
+      <div class="score-levels">
+        <span>0 BAJO</span><span>5 MEDIO</span><span>7+ ALTO</span>
+      </div>
+      <div style="margin-top:10px;padding:8px 10px;background:rgba(255,204,0,0.08);border-radius:6px;border:1px solid rgba(255,204,0,0.3);font-size:12px;color:var(--warn);font-family:var(--font-mono)">
+        ⚡ VIGILANCIA ESTRECHA — Reevaluar cada 30 min
+      </div>
+    </div>
+
+    <div class="panel-title" style="margin-top:4px">Eventos del turno</div>
+    <div class="timeline" id="timeline">
+      <div class="timeline-item">
+        <span class="timeline-time">22:00</span>
+        <span class="timeline-icon">💊</span>
+        <span class="timeline-text">Ceftriaxona 2g IV + Azitromicina 500mg IV administradas</span>
+      </div>
+      <div class="timeline-item">
+        <span class="timeline-time">03:05</span>
+        <span class="timeline-icon">📉</span>
+        <span class="timeline-text">SpO₂ inicia descenso: 95% → 93%</span>
+      </div>
+      <div class="timeline-item">
+        <span class="timeline-time">03:30</span>
+        <span class="timeline-icon">📉</span>
+        <span class="timeline-text">SpO₂ 92% — tendencia descendente confirmada</span>
+      </div>
+      <div class="timeline-item">
+        <span class="timeline-time">03:45</span>
+        <span class="timeline-icon">⚠</span>
+        <span class="timeline-text">SpO₂ 91% — VIGÍA activa alerta de deterioro respiratorio</span>
+      </div>
+      <div class="timeline-item">
+        <span class="timeline-time">03:47</span>
+        <span class="timeline-icon">🤖</span>
+        <span class="timeline-text">IA detecta patrón: deterioro respiratorio agudo sobre neumonía bilateral</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── RESPUESTAS SIMULADAS ──────────────────────────────────────────────────
+const RESPUESTAS = {
+  default_priorizar: {
+    trigger: ["priorizar","priorit","qué hago primero","qué debo hacer","intervenciones","intervención"],
+    html: `Estas son las acciones ordenadas por urgencia para Manuel ahora mismo:
+      <div class="action-row">
+        <div class="action-item"><span class="action-num">1</span><span>Incorporar al paciente a <strong>30-45°</strong> si no lo está ya — mejora la mecánica ventilatoria de inmediato.</span></div>
+        <div class="action-item"><span class="action-num">2</span><span>Aumentar FiO₂: si lleva gafas nasales, pasar a <strong>mascarilla Venturi al 40%</strong>. Objetivo SpO₂ ≥ 94%.</span></div>
+        <div class="action-item"><span class="action-num">3</span><span>Auscultar ambos campos pulmonares — buscar nuevos crepitantes, sibilancias o asimetría.</span></div>
+        <div class="action-item"><span class="action-num">4</span><span>Verificar permeabilidad de vía aérea y que la mascarilla/gafas estén bien colocadas.</span></div>
+        <div class="action-item"><span class="action-num">5</span><span>Si SpO₂ no mejora en <strong>5-10 minutos</strong> → avisar al médico de guardia con SBAR completo.</span></div>
+      </div>
+      <div class="ai-section warn-section" style="margin-top:10px">
+        <div class="ai-section-title">Recuerda</div>
+        Tiene pautado salbutamol 2.5mg nebulizado en caso de broncoespasmo. Si auscultación muestra sibilancias, puedes administrarlo sin necesidad de nueva orden.
+      </div>`
+  },
+  tendencia: {
+    trigger: ["tendencia","últimos signos","evolución","cómo ha","ha cambiado","historia"],
+    html: `<div class="ai-section danger-section">
+        <div class="ai-section-title">📉 Tendencia SpO₂ — últimos 40 minutos</div>
+        03:05h → <strong>95%</strong> &nbsp;|&nbsp; 03:30h → <strong>92%</strong> &nbsp;|&nbsp; 03:45h → <strong>91%</strong><br>
+        Descenso de <strong>4 puntos en 40 minutos</strong>. Progresivo y sin recuperación espontánea.
+      </div>
+      <div class="ai-section warn-section" style="margin-top:8px">
+        <div class="ai-section-title">📈 Tendencia FR</div>
+        Ha pasado de 18 rpm al ingreso de turno a <strong>24 rpm</strong> actualmente. Taquipnea compensadora consistente con el esfuerzo respiratorio aumentado.
+      </div>
+      <div style="margin-top:10px;font-size:13px">La combinación de <strong>SpO₂ descendente + FR en aumento</strong> en un paciente con neumonía bilateral es un patrón de alarma. La gasometría de las 21:30h ya mostraba PaO₂ 68 mmHg. Es probable que esté empeorando.</div>`
+  },
+  avisar: {
+    trigger: ["aviso","avisar","médico","llamo","llamar","guardia","cuándo escalar","cuándo escalo","criterio","criterios de alarma","alarma"],
+    html: `<div class="ai-section danger-section">
+        <div class="ai-section-title">🚨 Criterios para avisar AHORA a Manuel</div>
+        Ya cumple varios criterios de llamada inmediata:<br><br>
+        ✗ SpO₂ &lt; 92% con tendencia descendente<br>
+        ✗ FR &gt; 22 rpm mantenida<br>
+        ✗ NEWS2 = 6 con tendencia ascendente
+      </div>
+      <div class="ai-section" style="margin-top:8px">
+        <div class="ai-section-title">📋 SBAR sugerido para la llamada</div>
+        <strong>S — Situación:</strong> Manuel, Cama 3, SpO₂ 91% y bajando, FR 24 rpm.<br>
+        <strong>B — Background:</strong> Neumonía bilateral + sepsis, 2º día de antibioterapia. PaO₂ 68 en última gasometría.<br>
+        <strong>A — Análisis:</strong> Patrón de deterioro respiratorio progresivo. NEWS2 de 6.<br>
+        <strong>R — Recomendación:</strong> Solicitar valoración urgente y posible gasometría arterial de control.
+      </div>`
+  },
+  deterioro: {
+    trigger: ["checklist","deterioro agudo","protocolo","pasos","qué protocolo","manejo"],
+    html: `<strong>Checklist de deterioro respiratorio agudo — Manuel</strong>
+      <div class="action-row" style="margin-top:8px">
+        <div class="action-item"><span class="action-num">☐</span><span>Posición semifowler 30-45°</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Aumentar aporte O₂ → mascarilla Venturi 40%</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Auscultación pulmonar bilateral</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Verificar vía aérea permeable</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>FC, TA, FR, SpO₂ continuos</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Si sibilancias → salbutamol 2.5mg nebulizado (pautado)</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Avisar médico de guardia con SBAR</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Preparar para posible gasometría arterial urgente</span></div>
+        <div class="action-item"><span class="action-num">☐</span><span>Documentar hora de inicio y evolución de constantes</span></div>
+      </div>
+      <div class="ai-section danger-section" style="margin-top:10px">
+        <div class="ai-section-title">Si SpO₂ baja de 88% o aparece cianosis</div>
+        Activar código de deterioro. Preparar material de intubación y avisar a UCI de guardia.
+      </div>`
+  },
+  salbutamol: {
+    trigger: ["salbutamol","broncoespasmo","nebuliz","broncodilatador"],
+    html: `Sí, Manuel tiene pautado <strong>salbutamol 2.5mg nebulizado</strong> en caso de broncoespasmo.
+      <div class="ai-section" style="margin-top:10px">
+        <div class="ai-section-title">✅ Puedes administrarlo si</div>
+        Auscultas sibilancias bilaterales o hay signos clínicos de broncoespasmo (trabajo respiratorio aumentado, uso de musculatura accesoria, espiración prolongada). No necesitas nueva orden médica.
+      </div>
+      <div class="ai-section warn-section" style="margin-top:8px">
+        <div class="ai-section-title">Después de administrar</div>
+        Reevaluar SpO₂ y auscultación a los <strong>15-20 minutos</strong>. Si no hay mejoría o SpO₂ sigue bajando, avisar al médico independientemente del resultado del salbutamol.
+      </div>`
+  },
+  causas: {
+    trigger: ["causa","causas","por qué","motivo","origen","etiolog"],
+    html: `En el contexto de Manuel (neumonía bilateral + sepsis, día 2 de antibioterapia), las causas más probables de esta desaturación son:
+      <div class="action-row" style="margin-top:10px">
+        <div class="action-item"><span class="action-num">1°</span><span><strong>Progresión de la neumonía</strong> — la más probable. El consolidado puede estar extendiéndose, reduciendo el parénquima funcionante.</span></div>
+        <div class="action-item"><span class="action-num">2°</span><span><strong>Derrame pleural</strong> — frecuente en neumonías bacterianas. Puede desarrollarse silenciosamente.</span></div>
+        <div class="action-item"><span class="action-num">3°</span><span><strong>Broncoespasmo</strong> — detectaría sibilancias en la auscultación.</span></div>
+        <div class="action-item"><span class="action-num">4°</span><span><strong>Secreciones retenidas</strong> — si no ha tosido o no se ha aspirado recientemente.</span></div>
+      </div>
+      <div class="ai-section warn-section" style="margin-top:10px">
+        <div class="ai-section-title">Menos probable pero a descartar</div>
+        Tromboembolismo pulmonar. Factores de riesgo: inmovilización, estado proinflamatorio por sepsis. Si hay cambio brusco con dolor pleurítico, avisar inmediatamente.
+      </div>`
+  },
+  o2: {
+    trigger: ["aumento el o","subir el oxígeno","más oxígeno","o2","oxígeno","fio2","gafas","mascarilla","flujo"],
+    html: `<div class="ai-section" style="margin-top:0">
+        <div class="ai-section-title">✅ Sí, está indicado aumentar el aporte de O₂</div>
+        SpO₂ de 91% está por debajo del objetivo terapéutico (≥ 94% en paciente sin EPOC conocida).
+      </div>
+      <strong style="display:block;margin-top:10px">Pauta sugerida:</strong>
+      <div class="action-row" style="margin-top:8px">
+        <div class="action-item"><span class="action-num">→</span><span>Si lleva gafas nasales: cambiar a <strong>mascarilla Venturi al 35-40%</strong></span></div>
+        <div class="action-item"><span class="action-num">→</span><span>Si ya lleva mascarilla simple: ajustar a <strong>Venturi 40%</strong> o aumentar flujo</span></div>
+        <div class="action-item"><span class="action-num">→</span><span>Reevaluar SpO₂ a los <strong>10 minutos</strong></span></div>
+      </div>
+      <div class="ai-section warn-section" style="margin-top:10px">
+        <div class="ai-section-title">Importante</div>
+        No hay antecedente de EPOC documentado en Manuel, por lo que el objetivo de SpO₂ es 94-98%. Si tuviera EPOC, el objetivo sería 88-92% para evitar depresión del drive respiratorio.
+      </div>`
+  },
+  gasometria: {
+    trigger: ["gasometría","gasometria","pH","pco2","pao2","gases","bicarbonato"],
+    html: `<div class="ai-section warn-section">
+        <div class="ai-section-title">Última gasometría disponible — 21:30h</div>
+        pH: <strong>7.38</strong> · PaCO₂: <strong>38 mmHg</strong> · PaO₂: <strong>68 mmHg</strong> · HCO₃: 22 mEq/L · SatO₂: 93%
+      </div>
+      <div style="margin-top:10px;font-size:13px">Hace 6 horas ya mostraba <strong>hipoxemia moderada</strong> (PaO₂ 68, ratio PaO₂/FiO₂ estimado ~200). Con la SpO₂ actual de 91%, es muy probable que la PaO₂ haya bajado aún más.</div>
+      <div class="ai-section danger-section" style="margin-top:8px">
+        <div class="ai-section-title">Recomendación</div>
+        Solicitar gasometría arterial de control urgente al avisar al médico. Es prioritaria para guiar la decisión sobre ventilación no invasiva (VMNI).
+      </div>`
+  },
+  medicacion: {
+    trigger: ["medicación","medicacion","fármacos","farmacos","tratamiento","antibiótico","antibiotico","interacción"],
+    html: `<strong>Medicación activa de Manuel — turno actual:</strong>
+      <div class="action-row" style="margin-top:10px">
+        <div class="action-item"><span class="action-num">💊</span><span><strong>Ceftriaxona 2g IV</strong> — cada 24h. Última dosis: 22:00h</span></div>
+        <div class="action-item"><span class="action-num">💊</span><span><strong>Azitromicina 500mg IV</strong> — cada 24h. Última dosis: 22:00h</span></div>
+        <div class="action-item"><span class="action-num">💊</span><span><strong>Enoxaparina 40mg SC</strong> — cada 24h. Profilaxis TVP</span></div>
+        <div class="action-item"><span class="action-num">💊</span><span><strong>Paracetamol 1g IV</strong> — cada 8h si T° > 38°C</span></div>
+        <div class="action-item"><span class="action-num">💊</span><span><strong>Salbutamol 2.5mg nebulizado</strong> — si precisa (broncoespasmo)</span></div>
+        <div class="action-item"><span class="action-num">💊</span><span><strong>Omeprazol 40mg IV</strong> — cada 24h. Protección gástrica</span></div>
+      </div>
+      <div class="ai-section" style="margin-top:10px">
+        <div class="ai-section-title">Sin interacciones críticas identificadas</div>
+        La combinación ceftriaxona + azitromicina es estándar en neumonía grave. Monitorizar intervalo QT si se añaden otros fármacos que lo prolonguen.
+      </div>`
+  },
+  general: {
+    html: `Entendido. Analizando la situación de Manuel en este momento.
+      <div class="ai-section warn-section" style="margin-top:10px">
+        <div class="ai-section-title">Contexto clínico actual</div>
+        Manuel, 71 años. Neumonía bilateral + sepsis. 2º día de antibioterapia. SpO₂ descendiendo (91%), FR 24 rpm, NEWS2 de 6. Última gasometría con PaO₂ 68 mmHg hace 6 horas.
+      </div>
+      <div style="margin-top:10px;font-size:13px;color:var(--muted)">
+        Puedes preguntarme sobre sus constantes, medicación, posibles causas, cuándo avisar al médico o qué intervenciones priorizar.
+      </div>`
+  }
+};
+
+function getRespuesta(texto) {
+  const t = texto.toLowerCase();
+  for (const key of Object.keys(RESPUESTAS)) {
+    if (key === 'general') continue;
+    const r = RESPUESTAS[key];
+    if (r.trigger && r.trigger.some(kw => t.includes(kw))) return r.html;
+  }
+  return RESPUESTAS.general.html;
+}
+
+function addMessage(role, html) {
+  const chat = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  if (role === 'ai') {
+    div.innerHTML = `<div class="msg-label ai-label">VIGÍA IA</div><div class="msg-bubble">${html}</div>`;
+  } else {
+    div.innerHTML = `<div class="msg-label" style="text-align:right">LAURA · ENFER.</div><div class="msg-bubble">${html}</div>`;
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addTyping() {
+  const chat = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.id = 'typing';
+  div.innerHTML = `<div class="msg-label ai-label">VIGÍA IA</div><div class="typing"><span></span><span></span><span></span></div>`;
+  div.style.animation = 'fadeUp 0.3s ease';
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addToTimeline(texto) {
+  const now = new Date();
+  const h = now.getHours().toString().padStart(2,'0');
+  const m = now.getMinutes().toString().padStart(2,'0');
+  const tl = document.getElementById('timeline');
+  const item = document.createElement('div');
+  item.className = 'timeline-item';
+  item.innerHTML = `<span class="timeline-time">${h}:${m}</span><span class="timeline-icon">💬</span><span class="timeline-text">Consulta IA: ${texto.substring(0,50)}${texto.length>50?'…':''}</span>`;
+  tl.appendChild(item);
+  tl.scrollTop = tl.scrollHeight;
+}
+
+function sendQuickQ(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  input.style.height = 'auto';
+
+  addMessage('user', text);
+  addTyping();
+  addToTimeline(text);
+
+  const delay = 1200 + Math.random() * 800;
+  setTimeout(() => {
+    document.getElementById('typing')?.remove();
+    addMessage('ai', getRespuesta(text));
+  }, delay);
+}
+
+// Reloj
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.getHours().toString().padStart(2,'0') + ':' +
+    now.getMinutes().toString().padStart(2,'0');
+}
+setInterval(updateClock, 1000);
+updateClock();
+</script>
+</body>
+</html>
